@@ -1,5 +1,5 @@
 --!nonstrict
--- Parkour 1.0.0 by seenoo, for GTA VI (game build 1.0.2.1) under VISE. Story mode only.
+-- Parkour 1.0.1 by seenoo, for GTA VI (game build 1.0.2.1) under VISE. Story mode only.
 -- One file: scripts\parkour.luau. Delete it to remove the mod. MIT licence, see LICENSE.txt.
 -- Made with the help of Claude (Anthropic).
 -- Moves, all on the game's own jump button:
@@ -8,7 +8,7 @@
 --   Wall run    keep jump held in the air along a wall. Jump again: off it.
 --   Wall kick   keep jump held in the air at a wall with no edge in reach. Three at most before landing.
 --   Roll        when you land out of a move or a fall, still moving. Falls up to 8 m do no harm then.
--- On / off: hold R1 / RB and d-pad down, or Ctrl+Shift+J, or the window "Parkour" in the VISE menu.
+-- On / off: hold R1 / RB and d-pad down, or Ctrl+Shift+J, or VISE menu > Extensions & Custom Menus > Parkour.
 -- The animations are the game's own (gameplay@traversal@generic). Angles are radians in this game.
 
 local JUMP = 0xD9D0E1C0 -- INPUT_JUMP
@@ -1207,11 +1207,63 @@ vise.on_tick(function()
 	end
 end)
 
+local SWITCHES = { { "long", "Long jump: jump while sprinting" }, { "climb", "Climb: hold jump near any edge" }, { "run", "Wall run: hold jump along a wall" }, { "kick", "Wall kick: hold jump at a high wall" }, { "roll", "Roll when landing" }, { "flip", "Front flip in the long jump" }, { "quick", "Quick climb: a foot on the wall and up" }, { "details", "Details in vise.log (for a bug report)" } }
+
+-- The page in VISE menu > Extensions & Custom Menus. It has rows to switch and to select, no sliders: those step.
+local function next_climb()
+	cfg.up = cfg.up % #UPS + 1
+	keep("up13", cfg.up)
+end
+local function stepped(now: number, by: number, low: number, high: number): number
+	local to = math.floor((now + by) / by + 0.01) * by
+	return if to > high + 0.001 then low else to
+end
+local bridge: any, page: any, page_t = nil, nil, 0
+local okB, whyB = pcall(function()
+	if type((vise :: any).menu) ~= "table" then error("this VISE has no page for scripts") end
+	bridge = (require("menu_bridge") :: any).new()
+	page = bridge:add_menu("parkour", "Parkour", "Climb, wall run, wall kick, long jump and roll")
+	page:add_toggle("on", "Parkour on", "Also: Ctrl+Shift+J, or hold R1 / RB + d-pad down.", cfg.on, switch)
+	for _, m in SWITCHES do
+		page:add_toggle(m[1], m[2], "", cfg[m[1]] == true, function(v: boolean)
+			cfg[m[1]] = v
+			keep(m[1], v)
+		end)
+	end
+	page:add_action("style", "Roll style", "Select for the next one. Close the menu to see it.", function() show = true end)
+	page:add_action("up", "Climb style", "Select for the next one. Seen on your next climb.", next_climb)
+	page:add_action("jump", "Long jump strength", "Select to change, 1.0 to 2.5.", function()
+		cfg.jump = stepped(cfg.jump, 0.1, 1, 2.5)
+		keep("jump2", cfg.jump)
+	end)
+	page:add_action("reach", "Climb height", "Above the chest. Select to change, 1 to 6 m.", function()
+		cfg.reach = stepped(cfg.reach, 0.5, 1, 6)
+		keep("reach14", cfg.reach)
+	end)
+end)
+if not okB then bridge = nil end
+local function pages(dt: number)
+	bridge:poll()
+	page_t -= dt
+	if page_t > 0 then return end
+	page_t = 0.5
+	page:set_toggle("on", cfg.on)
+	for _, m in SWITCHES do page:set_toggle(m[1], cfg[m[1]] == true) end
+	page:set_label("style", string.format("Roll style: %d of %d", cfg.style, #ROLLS))
+	page:set_label("up", string.format("Climb style: %d of %d", cfg.up, #UPS))
+	page:set_label("jump", string.format("Long jump strength: %.1f", cfg.jump))
+	page:set_label("reach", string.format("Climb height: %.1f m", cfg.reach))
+	bridge:sync()
+end
+vise.on_tick(function(dt: number)
+	if bridge ~= nil and not pcall(pages, dt) then bridge = nil end
+end)
+
 vise.ui.on_menu(function()
 	vise.ui.window("Parkour", function()
 		local v, changed = vise.ui.checkbox("Parkour on (Ctrl+Shift+J, or hold R1 / RB + d-pad down)", cfg.on)
 		if changed then switch(v) end
-		for _, m in { { "long", "Long jump: jump while sprinting" }, { "climb", "Climb: hold jump near any edge" }, { "run", "Wall run: hold jump along a wall" }, { "kick", "Wall kick: hold jump at a high wall" }, { "roll", "Roll when landing" }, { "flip", "Front flip in the long jump" }, { "quick", "Quick climb: a foot on the wall and up" }, { "details", "Details in vise.log (for a bug report)" } } do
+		for _, m in SWITCHES do
 			v, changed = vise.ui.checkbox(m[2], cfg[m[1]])
 			if changed then
 				cfg[m[1]] = v
@@ -1219,10 +1271,7 @@ vise.ui.on_menu(function()
 			end
 		end
 		if vise.ui.button(string.format("Roll style %d of %d: next, and show it", cfg.style, #ROLLS)) then show = true end
-		if vise.ui.button(string.format("Climb style %d of %d: next (seen on your next climb)", cfg.up, #UPS)) then
-			cfg.up = cfg.up % #UPS + 1
-			keep("up13", cfg.up)
-		end
+		if vise.ui.button(string.format("Climb style %d of %d: next (seen on your next climb)", cfg.up, #UPS)) then next_climb() end
 		for _, m in { { "jump", "Long jump strength", 1.0, 2.5 }, { "reach", "Climb height above the chest (m)", 1.0, 6.0 } } do
 			v, changed = vise.ui.slider_float(m[2], cfg[m[1]], m[3], m[4])
 			if changed then
@@ -1233,4 +1282,4 @@ vise.ui.on_menu(function()
 	end)
 end)
 
-vise.log("[parkour] 1.0.0 ready, " .. (if cfg.on then "on" else "off"))
+vise.log("[parkour] 1.0.1 ready, " .. (if bridge ~= nil then "in the VISE page, " else "no VISE page (" .. string.sub(tostring(whyB), 1, 90) .. "), ") .. (if cfg.on then "on" else "off"))
