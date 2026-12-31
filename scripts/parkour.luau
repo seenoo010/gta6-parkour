@@ -1,5 +1,5 @@
 --!nonstrict
--- Parkour 1.1.0 by seenoo, for GTA VI (game build 1.0.2.1) under VISE. Story mode only.
+-- Parkour 1.1.1 by seenoo, for GTA VI (game build 1.0.2.1) under VISE. Story mode only.
 -- One file: scripts\parkour.luau. Delete it to remove the mod. MIT licence, see LICENSE.txt.
 -- Made with the help of Claude (Anthropic).
 -- Moves, all on the game's own jump button:
@@ -215,7 +215,7 @@ local function turn_part(at: number, rate: number, blend: number): any
 	return { TRICK, "jump", from = at / 3.167, rate = rate, blend = blend, at = at }
 end
 -- How high the chest is above the ground in it, so that neck, back, hips and feet touch down in turn (measured, flesh added).
-local TURN_H = { { 1.44, 0.36 }, { 1.5, 0.30 }, { 1.58, 0.25 }, { 1.67, 0.17 }, { 1.78, 0.22 }, { 1.85, 0.44 }, { 1.92, 0.68 }, { 2.0, 0.88 }, { 2.09, 1.0 } }
+local TURN_H = { { 1.16, 0.62 }, { 1.3, 0.48 }, { 1.44, 0.36 }, { 1.5, 0.30 }, { 1.58, 0.25 }, { 1.67, 0.17 }, { 1.78, 0.22 }, { 1.85, 0.44 }, { 1.92, 0.68 }, { 2.0, 0.88 }, { 2.09, 1.0 } }
 -- A foot on the wall beside you (measured, ref/measure8_step.txt): the knee is up at 0.5 s, the foot down at 0.69, the leg
 -- stretched behind at 0.93; the sprint jump has the same legs at 0.54. [1] wall on the left, [2] on the right.
 local STEP_RATE = 1.5
@@ -234,7 +234,7 @@ local Fall: any = { heavy = 0, wait = 0,
 	AIR = T .. "fall@ground@normal@feet_first" }
 local ROLLS = { -- the last number: seconds until you have your legs back
 	{ FLIP[1], FLIP[2], 0.62, over = true, parts = { -- clip, seconds, how high the chest is at its lowest
-		{ DOWN, 0.17, 0.92 }, { turn_part(1.44, 0.6, 0.22), 0.12 / 0.6, 0.4 }, { turn_part(1.56, 0.9, 0.12), 0.24 / 0.9, 0.4 }, { { DOWN[1], DOWN[2], from = 0.5 / 2.1, rate = 1.2, blend = 0.2 }, 0.5, 0.97 } } }, -- like the landing roll of the older games
+		{ DOWN, 0.17, 0.92 }, { turn_part(1.16, 1.15, 0.16), 0.66 / 1.15, 0.4 }, { { DOWN[1], DOWN[2], from = 0.5 / 2.1, rate = 1.2, blend = 0.4 }, 0.56, 0.97 } } }, -- like the landing roll of the older games
 	{ T .. "land@normal@stand@sprint@very_high", "move", 1.7 }, -- low, hands on the ground
 	{ T .. "land@normal@stand@sprint@high", "move", 1.5 }, -- the same, up again sooner
 }
@@ -281,6 +281,7 @@ local function start_clip(p: any): string
 	return tostring(ok) .. " " .. tostring(said) .. (if b ~= nil then " " .. tostring(b) else "")
 end
 local function play(me: any, a: any, seconds: number, loop: boolean?, clear: boolean?)
+	if playing ~= nil and playing.angles ~= nil then log("the turn, degrees every 0.06 s:" .. playing.angles) end
 	playing = { me = me, a = a, t = seconds, loop = loop == true, clear = clear == true, age = 0, tries = 1 }
 	playing.said = start_clip(playing)
 end
@@ -327,7 +328,18 @@ local function step_playing(dt: number)
 	local p = playing
 	p.t -= dt
 	p.age += dt
-	if p.t <= 0 then return stop_playing() end
+	if p.t <= 0 then
+		if p.angles ~= nil then log("the turn, degrees every 0.06 s:" .. p.angles) end
+		return stop_playing()
+	end
+	if p.a.watch then
+		p.all = (p.all or 0) + dt
+		local a = Fall.angle(p.me)
+		if a ~= nil and p.all >= (p.note or 0) then
+			p.note = p.all + 0.06
+			p.angles = (p.angles or "") .. string.format(" %.0f", a)
+		end
+	end
 	if p.age < 0.15 or p.seen then return end
 	p.seen = true
 	local ok, on = pcall(vise.anim.is_playing, p.me, p.a[1], p.a[2])
@@ -522,9 +534,13 @@ Fall.LAND = T .. "land@normal@stand@sprint@very_low@flat_jump@casual@long@var_a@
 function Fall.legs(v: number, touch: boolean): any -- touch: from the moment the foot comes down, else running already
 	return { Fall.LAND, "move", from = (if touch then 0.04 else 0.3) / 1.9, rate = math.clamp(v / 6.7, 0.75, 1.15), blend = if touch then 0.13 else 0.2, legs = true }
 end
-Fall.LEAP = { clip = T .. "climb_up@wall@normal@stand@high_a@enter@idle@260", name = "enter_fwd_0", long = 3.567, from = 0.82, stop = 3.05, rate = 1.45, leap = true,
-	rise = { { 0.82, -0.58 }, { 0.93, -0.41 }, { 1.0, -0.26 }, { 1.08, -0.13 }, { 1.14, -0.05 }, { 1.2, -0.02 }, { 1.34, 0.05 }, { 1.46, 0.17 }, { 1.53, 0.27 }, { 1.67, 0.36 }, { 1.8, 0.43 }, { 1.94, 0.56 }, { 2.0, 0.65 }, { 2.13, 0.74 }, { 2.18, 0.83 }, { 2.33, 0.93 }, { 2.46, 1.0 } },
-	on = { { 2.58, 0 }, { 2.68, 0.12 }, { 2.8, 0.36 }, { 2.91, 0.68 }, { 3.05, 1 } } }
+-- A clip shows 0.13 s after it was asked for (measured): it is asked for that much earlier, and heights wait for it.
+Fall.LATE = 0.13
+-- The game's own clip for a wall of 3.25 m: a leap, one hand, the other, hanging, the pull. Times in the clip; rise: the
+-- chest above the edge, so that the hand stays on it.
+Fall.LEAP = { clip = T .. "climb_up@wall@normal@stand@high_l_a@enter@idle@325", name = "enter_fwd_0", long = 4.5, from = 1.22, stop = 4.2, rate = 1.2, pre = 0.5, leap = true,
+	rise = { { 1.22, -0.88 }, { 1.3, -0.87 }, { 1.38, -0.83 }, { 1.48, -0.77 }, { 1.59, -0.71 }, { 1.68, -0.67 }, { 1.83, -0.65 }, { 2.0, -0.62 }, { 2.19, -0.62 }, { 2.34, -0.60 }, { 2.55, -0.53 }, { 2.69, -0.44 }, { 2.87, -0.30 }, { 3.07, -0.11 }, { 3.2, 0.13 }, { 3.28, 0.28 }, { 3.39, 0.48 }, { 3.48, 0.74 }, { 3.55, 0.93 }, { 3.67, 1.0 }, { 4.2, 1.0 } },
+	on = { { 3.57, 0 }, { 3.67, 0.1 }, { 3.73, 0.3 }, { 3.79, 0.46 }, { 3.89, 0.68 }, { 3.98, 0.84 }, { 4.1, 0.94 }, { 4.2, 1 } } }
 function Fall.clip(down: number): any
 	return { Fall.AIR, if down > 12 then "fall_extreme" elseif down > 7 then "fall_intense" else "fall_casual", from = 0.06, rate = 1, blend = 0.25 }
 end
@@ -549,51 +565,76 @@ function Fall.fly(f: any, foot: number, x: number, y: number, z: number)
 	play(f.me, { a[1], a[2], from = a.from, rate = math.clamp(0.65 / time, 0.55, 1.1), blend = a.blend }, math.min(time + 0.1, 1.3))
 	f.clip, f.lands, f.down, f.max = true, time < 2.4, down, f.t + time + 0.5
 end
--- The edge has to be this far above the chest: the game takes TASK_CLIMB at 0.9 m, not at 1.25 m.
-Fall.HANDS = 0.92
-function Fall.edge(c: any, dt: number): boolean -- true: still at it
-	local n = c.nat
-	if n.asked == nil then
-		n.t += dt
-		local k = math.min(1, n.t / n.time)
-		local near = k * k * (3 - 2 * k)
-		c.x, c.y = n.x0 + (c.gx - n.x0) * near, n.y0 + (c.gy - n.y0) * near
-		c.z = n.z0 + n.up * (1 - (1 - k) ^ 2)
-		put(c.me, c.x, c.y, c.z)
-		if k < 1 then return true end
-		stop_playing()
-		let_move()
-		N("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", c.me, false, false)
-		push(c.me, c.ix * 0.5, c.iy * 0.5, 0.6)
-		N("TASK::TASK_CLIMB", "h,b->", c.me, true)
-		n.asked, n.tries = 0, n.tries + 1
-		return true
-	end
-	n.asked += dt
-	if game_climbs(c.me) then
-		log(string.format("climb: a leap of %.1f m in %.2f s, then the game's own climb%s", n.up, n.time, if n.tries > 1 then ", try " .. n.tries else ""))
-		pulled = 0
-		c.taken = true
-		return true
-	end
-	if n.asked < 0.16 then
-		push(c.me, c.ix * 0.5, c.iy * 0.5, 0.6)
-		return true
-	end
+-- A high edge. The game has its own leap and climb for walls up to 3.25 m, but it takes them from the ground only and
+-- refused every time in the air (seen in a player's recording): so it is asked first, with your feet still on the ground.
+-- If it does not want to, the same kind of move is played at once, and nobody ever stands in the air.
+Fall.ASK, Fall.OWN = 0.13, 2.75
+function Fall.leap(c: any)
 	local x, y, z = position(c.me)
 	c.x, c.y, c.z = x or c.x, y, z
+	c.t = 0
+	c.jumped = in_air(c.me) -- only the game's own jump has to be ended for a clip; ended without need, the body snaps into it
 	hold_still(c.me)
-	if n.tries < 3 then -- a little higher, once more
-		n.asked, n.t, n.time, n.x0, n.y0, n.z0 = nil, 0, 0.1, c.x, c.y, c.z
-		n.up = math.max(0.03, c.top - Fall.HANDS + 0.12 * n.tries - c.z)
-		return true
+	local room = c.d + 0.1 -- how far onto the top there is room for the body: what is behind the edge may be a wall again
+	for _, up in { 0.4, 1, 1.6 } do for _, side in { 0, 0.25, -0.25 } do
+		local sx, sy, h = c.gx - c.iy * side, c.gy + c.ix * side, c.top + up
+		local w = ray(c.me, sx, sy, h, sx + c.ix * (c.d + 0.5), sy + c.iy * (c.d + 0.5), h)
+		if w ~= nil then room = math.min(room, if w.blind then 0 else w.d - 0.3) end
+	end end
+	local r = Fall.LEAP
+	c.d = math.min(c.d, math.max(0.36, room - 0.1))
+	do
+		local up = math.max(0.05, c.top + r.rise[1][2] - c.z)
+		local reach = math.clamp(math.sqrt(2 * up / GRAVITY), 0.2, 0.72)
+		c.run = { r = r, reach = reach, at = r.from, hx = c.hx, hy = c.hy, x0 = c.x, y0 = c.y, z0 = c.z, came = c.came }
+		play(c.me, { r.clip, r.name, from = (r.from - math.max(0.1, reach - Fall.LATE) * r.pre) / r.long, rate = r.pre, blend = 0.16 }, 9, false, c.jumped == true)
+		if playing ~= nil and playing.said == "not loaded" then c.run = nil end
 	end
-	log("climb: the game does not take this edge, hand over hand then")
-	return false
+	if c.run == nil then play(c.me, c.way, 6, c.way.loop, true) end
+end
+-- It took the edge every time from 0.5 m and square to it, and refused from 0.9 and 1.2 m (log, 2026-12-31).
+function Fall.ask(c: any, dt: number)
+	c.nat += dt
+	if game_climbs(c.me) then
+		log(string.format("climb: the game's own leap and climb, after %.2f s, asked %d times", c.nat, c.asks or 0))
+		pulled = 0
+		climb = nil
+		return
+	end
+	local air = in_air(c.me)
+	if c.sent == nil and not air then
+		local x, y = position(c.me)
+		local fx, fy = N("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", c.me)
+		local dx, dy = c.gx - (x or c.gx), c.gy - y
+		if x == nil then dy = 0 end
+		local d = math.sqrt(dx * dx + dy * dy)
+		if c.nat < 0.45 and (d > 0.15 or finite(fx, fy) and fx * c.ix + fy * c.iy < 0.96) then
+			if d > 0.02 then
+				local v = math.min(4, d * 12)
+				push(c.me, dx / d * v, dy / d * v, 0)
+			end
+			return
+		end
+		c.sent, c.asks = 0, (c.asks or 0) + 1
+		N("TASK::TASK_CLIMB", "h,b->", c.me, true)
+		return
+	end
+	c.sent = (c.sent or 0) + dt
+	if c.sent < Fall.ASK and not (air and c.asks == nil) then return end
+	if not air and c.asks < 2 then c.sent = nil return end
+	c.nat = nil
+	if c.tap and N("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, JUMP) ~= true then
+		log("climb: the game does not want this one, and jump is not held")
+		climb = nil
+		return
+	end
+	log("climb: the game does not want this one, our leap then")
+	Fall.leap(c)
 end
 function Fall.look(me: any, x: number, y: number, z: number, ux: number, uy: number, far: number): any
 	local w = Fall.wide
 	if w == nil or w.me ~= me then w = { me = me } Fall.wide = w end
+	w.slant = nil
 	local function answer(): (boolean, any)
 		for _, b in { b_hit, b_at, b_way, b_what } do buffer.fill(b, 0, 0) end
 		local status = N("SHAPETEST::GET_SHAPE_TEST_RESULT", "i32,buf,buf,buf,buf,b->u32", w.id, b_hit, b_at, b_way, b_what, false)
@@ -615,6 +656,7 @@ function Fall.look(me: any, x: number, y: number, z: number, ux: number, uy: num
 		if type(id) == "number" and id ~= 0 then w.id = id end
 	end
 	if got ~= nil and got.nx * ux + got.ny * uy < -0.4 then return got end -- head on, not along it
+	if got ~= nil and got.nx * ux + got.ny * uy < -0.03 and got.d < far then w.slant = got end
 	return nil
 end
 -- The body is the game's own from here on: limp, with its own blow and its own sound of it. The scream comes on the way.
@@ -708,6 +750,13 @@ function Fall.blow(me: any, part: number) -- never deadly
 	local span = if most > 5000 then 200 elseif most == 200 and now <= 100 then 100 else most
 	N("ENTITY::SET_ENTITY_HEALTH", "h,i32,u64,u64->", me, math.max(10, math.floor(now - part * span)), "0x0", "0x0")
 end
+-- The turn as it is in the clips: front 40 degrees at 1.0 s, 110 at 1.16, 226 at 1.44, 316 at 1.8, upright at 2.0; back upright
+-- at 0.92, 281 at 1.21, 200 at 1.46, 102 at 1.69, upright at 2.0. Even by itself, so it is only stretched to the time there is.
+function Fall.turn(back: boolean, whole: number): any
+	local from, to, long = if back then 0.9 else 1.0, if back then 1.98 else 2.03, if back then 2.7 else 3.167
+	return { T .. "jump@swim@normal@climb_over@safety_a@trick@" .. (if back then "back_flip@medium" else "front_flip@medium"), "jump",
+		from = from / long, rate = math.clamp((to - from) / math.max(0.2, whole - Fall.LATE), 0.8, 2.2), blend = 0.16, watch = true }
+end
 local function flight_time(me: any, x: number, y: number, z: number, vx: number, vy: number, vz: number): (number, number)
 	local time, down = 2.4, 0
 	local px, py, pz = x, y, z
@@ -739,6 +788,24 @@ local function step_carry(dt: number)
 	if flat > 1 and f.clip then
 		local w = Fall.look(f.me, c.x, c.y, c.z, vx / flat, vy / flat, flat * 0.12 + 0.35)
 		if w ~= nil and w.d < flat * dt * 2 + 0.45 then bump, stuck = w, true end
+		local side = Fall.wide.slant
+		if w == nil and side ~= nil then
+			local l = math.sqrt(side.nx * side.nx + side.ny * side.ny)
+			local nx, ny = side.nx / l, side.ny / l
+			local into = vx * nx + vy * ny
+			if into < 0 then
+				vx, vy = vx - nx * into, vy - ny * into
+				local to = f.x * nx + f.y * ny
+				if to < 0 then f.x, f.y = f.x - nx * to, f.y - ny * to end
+				to = f.wx * nx + f.wy * ny
+				if to < 0 then f.wx, f.wy = f.wx - nx * to, f.wy - ny * to end
+				ox, oy, flat = vx, vy, math.sqrt(vx * vx + vy * vy)
+				if not f.along then
+					f.along = true
+					log("a fence or a wall at an angle: along it")
+				end
+			end
+		end
 	end
 	if flat > 0.1 then
 		local ux, uy = vx / flat, vy / flat
@@ -1077,20 +1144,19 @@ local function grab(me: any, again: boolean?): boolean
 			end
 		end
 	end
-	climb = { me = me, top = e.top, d = d, ix = fx, iy = fy, t = 0, x = x, y = y, gx = gx, gy = gy, z = z, step = "up", high = high, way = UPS[cfg.up] }
+	climb = { me = me, top = e.top, d = d, ix = fx, iy = fy, t = 0, x = x, y = y, gx = gx, gy = gy, z = z, step = "up", high = high, way = UPS[cfg.up], hx = hx, hy = hy }
+	local cvx, cvy = velocity(me)
+	climb.came = math.max(0, cvx * fx + cvy * fy)
+	local own = high and cfg.quick and climb.way.fence and rise <= Fall.OWN and not in_air(me)
 	hold_steady(me)
 	face(me, fx, fy)
-	if high and (climb.way.lean ~= nil or climb.way.fence or not climb.way.game) then hold_still(me) end -- the game will not climb for somebody who is held
+	if high and not own and (climb.way.lean ~= nil or climb.way.fence or not climb.way.game) then hold_still(me) end -- the game will not climb for somebody who is held
 	if high then hands = { me = me, top = e.top, wx = gx + fx * (UPS[cfg.up].arm or ARM), wy = gy + fy * (UPS[cfg.up].arm or ARM), ix = fx, iy = fy, t = 0, next = 0.1, stop = 2.6, said = {} } end
-	if high and cfg.quick and UPS[cfg.up].fence then
-		local up = math.max(0.05, e.top - Fall.HANDS - z)
-		-- a jump: as long as it takes to come to rest at the edge, fastest when the feet leave the ground
-		local time = math.clamp(math.sqrt(2 * up / GRAVITY), 0.12, 0.75)
-		climb.nat = { t = 0, time = time, x0 = x, y0 = y, z0 = z, up = up, hx = hx, hy = hy, asked = nil, tries = 0 }
-		play(me, { Fall.LEAP.clip, Fall.LEAP.name, from = math.max(0.5, 0.8 - time * 0.56) / Fall.LEAP.long, rate = 0.56, blend = 0.1 }, 3, false, true)
-	end
-	if climb.run ~= nil or climb.nat ~= nil then
-		-- playing already
+	if own then
+		let_move() -- the game does not climb for somebody who is held
+		climb.nat = 0
+	elseif high and cfg.quick and climb.way.fence then
+		Fall.leap(climb)
 	elseif high then play(me, UPS[cfg.up], 6, UPS[cfg.up].loop, true) else stop_playing() end
 	log(string.format("climb: the edge is %.1f m above the chest, %.1f m ahead", rise, e.d))
 	return true
@@ -1102,6 +1168,17 @@ function reach_for(me: any): boolean
 	return grab(me)
 end
 
+-- Jump pressed right in front of a high wall: not the short hop first, but the leap and climb at once
+function Fall.near(me: any): boolean
+	if not (cfg.climb and cfg.quick) then return false end
+	local x, y, z = position(me)
+	local fx, fy = facing(me)
+	if x == nil or fx == nil or not UPS[cfg.up].fence then return false end
+	local e = find_edge(me, x, y, z, fx, fy)
+	if e == nil or e.top - z <= 1.2 or (e.top - z > Fall.OWN and Fall.dash_was ~= true) or not grab(me) or climb == nil then return false end
+	climb.tap = true
+	return true
+end
 local kick_t = 0 -- seconds: pressed a little before the wall is within reach
 local function kick_off(me: any, wall: any)
 	local vx, vy = velocity(me)
@@ -1339,8 +1416,8 @@ function Fall.rise(dt: number, pressed: boolean): boolean
 	o.t += dt
 	local low = lowest(o.me)
 	local want = if low ~= nil and o.t < 0.95 then math.clamp(low, 0.5, 1.05) else 1
-	o.h += (want - o.h) * math.min(1, dt * 10)
-	if o.t > 0.15 and stick() and start_runout(o.me, o.ix, o.iy, 4, false) then
+	o.h += (want - o.h) * math.min(0.3, dt * 10)
+	if o.t > 0.15 and stick() and ray(o.me, o.x, o.y, o.g + 1, o.x + o.ix * 1.2, o.y + o.iy * 1.2, o.g + 1) == nil and start_runout(o.me, o.ix, o.iy, 4, false) then
 		Fall.up = nil
 		return true
 	end
@@ -1358,6 +1435,10 @@ end
 local function step_run_up(c: any, dt: number)
 	local u = c.run
 	local r = u.r
+	if r.leap and not u.square and c.t >= u.reach - Fall.LATE then
+		u.square = true
+		play(c.me, run_part(r, r.from, 0.1), 9)
+	end
 	if c.t < u.reach then -- off the ground, a foot on the wall, both hands up to the edge
 		local k = c.t / u.reach
 		local near = k * k * (3 - 2 * k)
@@ -1370,7 +1451,6 @@ local function step_run_up(c: any, dt: number)
 	end
 	if not u.square then
 		u.square = true
-		if r.leap then play(c.me, run_part(r, r.from, 0.08), 7) end -- the hands are on it
 		face(c.me, c.ix, c.iy)
 	end
 	u.at += dt * r.rate
@@ -1380,12 +1460,36 @@ local function step_run_up(c: any, dt: number)
 		play(c.me, run_part(r, u.at, 0.16), 6)
 	end
 	local far = (c.d + 0.1) * along(r.on, u.at)
-	c.z = c.top + along(r.rise, u.at)
+	local up = along(r.rise, u.at)
+	if r.leap and u.at < 3.3 then -- the hands say how it fits: other arms, other heights
+		local _, _, a = bone(c.me, "SKEL_L_Hand")
+		local rx, _, b = bone(c.me, "SKEL_R_Hand")
+		if rx ~= nil then
+			local off = c.top + 0.03 - (math.max(a, b) - c.z) - (c.top + up)
+			if math.abs(off) < 0.3 then u.fit = (u.fit or 0) + (off - (u.fit or 0)) * math.min(0.15, dt * 8) end
+		end
+	elseif u.fit ~= nil then
+		u.fit *= math.exp(-6 * dt)
+	end
+	up += u.fit or 0
+	if r.leap and u.at > 3.95 then -- a foot is on top: from here on the feet say how high you are
+		u.feet = (u.feet or up) + (math.clamp(lowest(c.me) or 1, 0.6, 1.05) - (u.feet or up)) * math.min(0.3, dt * 10)
+		up = u.feet
+	end
+	c.z = c.top + up
 	put(c.me, c.gx + c.ix * far, c.gy + c.iy * far, c.z)
 	if u.at >= r.stop then
 		log(string.format("climb: up and running, after %.1f s", c.t))
 		climb = nil
-		if stick() and start_runout(c.me, c.ix, c.iy, math.clamp(u.came, 3.8, 5.6), false, { UPX .. "run", "move", from = 0.02, rate = 1.2, blend = 0.16, legs = true }) then return end
+		local ax, ay = c.gx + c.ix * far, c.gy + c.iy * far
+		if stick() and ray(c.me, ax, ay, c.top + 1, ax + c.ix * 1.2, ay + c.iy * 1.2, c.top + 1) == nil and start_runout(c.me, c.ix, c.iy, math.clamp(u.came, 3.8, 5.6), false, { UPX .. "run", "move", from = 0.02, rate = 1.2, blend = 0.16, legs = true }) then return end
+		local ex, ey = c.gx + c.ix * far, c.gy + c.iy * far
+		if ray(c.me, ex, ey, c.top + 0.4, ex, ey, c.top - 0.35) == nil then -- past the rim: down onto the roof
+			stop_playing()
+			let_move()
+			push(c.me, c.ix * 1.8, c.iy * 1.8, 0)
+			return
+		end
 		play(c.me, { UPX .. "idle", "exit_fwd_0", from = 0.015, rate = 1.35, blend = 0.16 }, 1.6)
 		moving = { 0, 0, 0 }
 		Fall.up = { me = c.me, x = c.gx + c.ix * far, y = c.gy + c.iy * far, g = c.top, h = c.z - c.top, t = 0, ix = c.ix, iy = c.iy }
@@ -1416,14 +1520,7 @@ local function step_climb(dt: number)
 		return
 	end
 	local way = c.way
-	if c.nat ~= nil then
-		if Fall.edge(c, dt) then
-			if c.taken then climb = nil end
-			return
-		end
-		c.nat, c.step, c.ft = nil, "up", 0
-		play(c.me, way, 6, way.loop, true)
-	end
+	if c.nat ~= nil then return Fall.ask(c, dt) end
 	if c.run ~= nil then return step_run_up(c, dt) end
 	local game = not c.high or way.game
 	if c.high and way.fence then
@@ -1611,7 +1708,7 @@ local function step_roll(dt: number)
 	local k = math.min(1, o.t / p[2])
 	-- the ground takes some of the speed, and running off gives it back
 	local over = 0 -- how far through the turn, 0 to 1
-	if p[1].at ~= nil then over = math.clamp((p[1].at + o.t * p[1].rate - 1.44) / 0.65, 0, 1) end
+	if p[1].at ~= nil then over = math.clamp((p[1].at + o.t * p[1].rate - 1.16) / 0.64, 0, 1) end
 	local pace = o.speed * (if p[1].at ~= nil then 0.92 - 0.42 * math.sin(math.pi * math.min(1, over * 1.2) / 1.2) elseif o.part == 1 then 1 else 0.85)
 	if o.speed > 0 then pace += (o.came - o.speed) * (1 - ease((o.all or 0) / 0.3)) end
 	local nx, ny = o.x + o.ux * pace * dt, o.y + o.uy * pace * dt
@@ -1636,10 +1733,15 @@ local function step_roll(dt: number)
 	local g = ray(o.me, o.x, o.y, o.g + 0.9, o.x, o.y, o.g - 0.8)
 	if g ~= nil and not g.blind then o.g = g.z end
 	local low = lowest(o.me)
+	-- the bones are a picture or two behind the place: followed at once, it swings up and down when there are few pictures a second
+	if low ~= nil then
+		o.low = if o.low ~= nil then o.low + (low - o.low) * math.min(0.24, dt * 16) else low
+		if p[1].at ~= nil then low = o.low end
+	end
 	local want = if low ~= nil then math.clamp(low, 0.12, 1.05) else 1 - (1 - p[3]) * math.sin(math.pi * k)
-	local quick = 22
+	local quick = math.min(20, 0.24 / dt)
 	if p[1].at ~= nil then
-		local at = p[1].at + o.t * p[1].rate
+		local at = p[1].at + math.max(0, o.t - Fall.LATE) * p[1].rate
 		want = TURN_H[#TURN_H][2]
 		for n = 2, #TURN_H do
 			local a, b = TURN_H[n - 1], TURN_H[n]
@@ -1650,7 +1752,7 @@ local function step_roll(dt: number)
 		end
 		-- from wherever the hands-down left the chest, over into the measured curve
 		if o.from == nil then o.from, o.glide = o.h, 0 end
-		if low ~= nil then want = math.max(want, math.min(low - (if at > 1.7 then 0 else 0.04), 1.05)) end -- the legs stretch: not into the floor
+		if low ~= nil then want = math.max(want, math.min(low - (if at > 1.7 then 0 else 0.04), 1.05, want + (if at > 1.7 then 0.2 else 0.08))) end -- the legs stretch: not into the floor
 		o.glide = math.min(1, o.glide + dt / 0.22)
 		local ease = o.glide * o.glide * (3 - 2 * o.glide)
 		want = o.from + (want - o.from) * ease
@@ -1681,6 +1783,12 @@ local function trunk(me: any, fx: number, fy: number): number? -- 0 upright, alo
 	return math.atan2((sx - px) * fx + (sy - py) * fy, sz - pz)
 end
 local air_flip: any
+function Fall.angle(me: any): number?
+	local fx, fy = N("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", me)
+	if not finite(fx, fy) then return nil end
+	local a = trunk(me, fx, fy)
+	return if a ~= nil then math.deg(a) % 360 else nil
+end
 local function start_trick(me: any, back: boolean): boolean
 	local x, y, z = position(me)
 	local fx, fy = facing(me)
@@ -1693,7 +1801,9 @@ local function start_trick(me: any, back: boolean): boolean
 	for _, up in { -0.6, 0.1, 0.7 } do
 		local w = ray(me, x, y, z + up, x + ux * 2.6, y + uy * 2.6, z + up)
 		if w ~= nil then
-			if up < 0.5 and ray(me, x, y, z + 1.1, x + ux * 4, y + uy * 4, z + 1.1) == nil then
+			if up < 0.5 and ray(me, x, y, z + 1.1, x + ux * 4, y + uy * 4, z + 1.1) == nil
+				and ray(me, x - uy * 0.35, y + ux * 0.35, z + 0.9, x - uy * 0.35 + ux * 3, y + ux * 0.35 + uy * 3, z + 0.9) == nil
+				and ray(me, x + uy * 0.35, y - ux * 0.35, z + 0.9, x + uy * 0.35 + ux * 3, y - ux * 0.35 + uy * 3, z + 0.9) == nil then
 				return air_flip(me, ux * 3.8, uy * 3.8, 6.6, back, "flip over it") -- a car, a wall, a table: over it or on top
 			end
 			local room = if w.blind then 0 else w.d
@@ -1748,6 +1858,17 @@ local function step_gait(dt: number)
 	local o = gait
 	if runout ~= nil then return end
 	o.t += dt
+	if o.t < 0.3 and stick() and N("ENTITY::IS_ENTITY_IN_AIR", "h->b", o.me) ~= true then
+		local vx, vy, vz = N("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", o.me, -1)
+		local fx, fy = N("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", o.me)
+		if finite(vx, vy, vz, fx, fy) and math.sqrt(vx * vx + vy * vy) < o.v * 0.8 then
+			if not o.again then
+				o.again = true
+				N("PED::FORCE_PED_MOTION_STATE", "h,u32,b,i32,b->b", o.me, vise.joaat(if o.v > 4.6 then "motionstate_sprint" else "motionstate_run"), false, 0, false)
+			end
+			push(o.me, fx * o.v * 0.95, fy * o.v * 0.95, math.min(vz, 0))
+		end
+	end
 	if o.t >= o.next then
 		o.next += 0.2
 		local vx, vy = N("ENTITY::GET_ENTITY_VELOCITY", "h,i32->v3", o.me, -1)
@@ -1773,6 +1894,7 @@ local function step_runout(dt: number, pressed: boolean)
 	for _, up in { -0.6, 0, 0.6 } do
 		if why == nil and ray(o.me, o.px, o.py, o.pz + up, o.px + o.x * (far + 0.45), o.py + o.y * (far + 0.45), o.pz + up) ~= nil then why = "a wall" end
 	end
+	if why == nil and (Fall.look(o.me, o.px, o.py, o.pz, o.x, o.y, far * 2 + 0.4) ~= nil or Fall.wide.slant ~= nil) then why = "a wall" end -- bars and mesh as well
 	local nx, ny = o.px + o.x * far, o.py + o.y * far
 	local g = ray(o.me, nx, ny, o.pz, nx, ny, o.pz - 1.5)
 	if why == nil and (g == nil or g.blind) then why = "an edge" end
@@ -1787,7 +1909,7 @@ local function step_runout(dt: number, pressed: boolean)
 		return
 	end
 	local want = if o.t < 0.4 then math.clamp(lowest(o.me) or 1, 0.8, 1.06) else 1 -- the feet on the ground, not the hips on a line
-	o.h += (want - o.h) * math.min(1, dt * 14)
+	o.h += (want - o.h) * math.min(0.3, dt * 14)
 	o.px, o.py, o.pz, o.way = nx, ny, g.z + o.h, o.way + far
 	moving = { o.x * o.v, o.y * o.v, 0 }
 	put(o.me, o.px, o.py, o.pz)
@@ -1821,19 +1943,20 @@ function air_flip(me: any, vx: number, vy: number, vz: number, back: boolean, wh
 	local time, down = flight_time(me, x, y, z, vx, vy, vz)
 	if time < 0.5 then log(string.format("no flip: the ground is only %.2f s away", time)) return false end
 	local rate = math.clamp(0.93 / (time * 0.9), 0.82, 1.9)
-	local clip = if back then { BACK_AIR[1], BACK_AIR[2], from = 1.25 / 2.7, rate = rate, blend = 0.12 } else { RUN_FLIP[1], RUN_FLIP[2], from = RUN_FLIP.from, rate = rate, blend = 0.12 }
+	local clip = Fall.turn(back, 0.93 / rate)
 	if N("STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", vise.joaat(clip[1])) ~= true then
 		pcall(vise.anim.request_dict, clip[1])
 		log("no flip: the clip is not loaded yet")
 		return false
 	end
 	end_gait()
+	local jumped = in_air(me)
 	run, trip, runout = nil, nil, nil
 	hold_steady(me)
 	if fall == nil then left_ground(me, z) end
 	launch(me, "long jump", vx, vy, vz)
 	trip.what = what
-	play(me, clip, 0.93 / rate, false, true)
+	play(me, clip, 0.93 / rate + Fall.LATE, false, jumped)
 	fly.clip, fly.max, fly.lands, fly.flip = true, time + 0.5, time < 2.4, true
 	fly.down = down
 	local rest = time - 0.93 / rate
@@ -1879,7 +2002,7 @@ local function start_run_flip(me: any, vx: number, vy: number, speed: number): a
 	v = far / RUN_FLIP_TIME
 	local first = trunk(me, ux, uy)
 	if first == nil or lowest(me) == nil then log("no running flip: the game does not show the bones") return false end
-	play(me, RUN_FLIP, 3, false, true)
+	play(me, Fall.turn(false, RUN_FLIP_TIME), 3, false, false)
 	if playing.said == "not loaded" then
 		playing = nil
 		log("no running flip: the clip is not loaded yet")
@@ -1910,6 +2033,19 @@ local function step_run_flip(dt: number)
 		if w ~= nil and w.blind then w = { nx = -o.ux, ny = -o.uy } end
 		if w == nil then
 			w = Fall.look(o.me, o.x, o.y, z, o.ux, o.uy, o.v * 0.12 + 0.35)
+			local side = Fall.wide.slant
+			if w == nil and side ~= nil then
+				local l = math.sqrt(side.nx * side.nx + side.ny * side.ny)
+				local snx, sny = side.nx / l, side.ny / l
+				local into = o.ux * snx + o.uy * sny
+				local ux, uy = o.ux - snx * into, o.uy - sny * into
+				local m = math.sqrt(ux * ux + uy * uy)
+				if into < 0 and m > 0.3 then
+					o.ux, o.uy, o.v = ux / m, uy / m, o.v * m
+					face(o.me, o.ux, o.uy)
+					nx, ny = o.x, o.y
+				end
+			end
 			if w ~= nil and w.d > o.v * dt * 2 + 0.45 then w = nil end
 		end
 		if w ~= nil and w.nx * o.ux + w.ny * o.uy < -0.4 then
@@ -1926,8 +2062,9 @@ local function step_run_flip(dt: number)
 		local under = ray(o.me, o.x, o.y, ground + 1.2, o.x, o.y, ground - 1.6)
 		if under ~= nil and not under.blind then ground = under.z end
 	end
-	local want = math.clamp(lowest(o.me) or 1, 0.15, 1.15) + RUN_FLIP_UP * 4 * k * (1 - k)
-	o.h += (want - o.h) * math.min(1, dt * 18)
+	local hop = RUN_FLIP_UP * 4 * k * (1 - k) -- known by itself; only the body is read from the bones
+	o.body = (o.body or o.h) + (math.clamp(lowest(o.me) or 1, 0.15, 1.15) - (o.body or o.h)) * math.min(0.35, dt * 18)
+	o.h = o.body + hop
 	o.top = math.max(o.top, o.h)
 	put(o.me, o.x, o.y, ground + math.max(0.15, o.h))
 	-- the clip is over when its time is: the turn is too quick at one spot to be counted from the bones
@@ -1970,7 +2107,9 @@ local function step_trick(dt: number)
 	o.high = math.max(o.high or 0, p) -- never back
 	local hop = (if o.back then 0.8 else 0.7) * math.sin(math.pi * o.high)
 	local low = lowest(o.me) or 1
-	o.h += (math.clamp(low, 0.15, 1.15) + hop - o.h) * math.min(1, dt * 16)
+	o.body = (o.body or o.h) + (math.clamp(low, 0.15, 1.15) - (o.body or o.h)) * math.min(0.35, dt * 16)
+	o.hop = (o.hop or 0) + (hop - (o.hop or 0)) * math.min(1, dt * 16)
+	o.h = o.body + o.hop
 	local bars = Fall.look(o.me, o.x, o.y, o.gx + 1, o.ux, o.uy, 0.9)
 	if bars ~= nil and bars.d < 0.8 then o.reach = math.max(0.05, o.way) end
 	if o.began ~= nil and o.high < 1 and o.way < o.reach then
@@ -2009,6 +2148,76 @@ local function learn_jump()
 		keep("jump_button", one)
 		log("the jump button is " .. one)
 	end
+end
+-- With a high wall ahead, jump does not start the short hop: you run on to the wall, and there the climb begins. The button
+-- is read from the pad then, as for the flips; not known yet (a keyboard): everything as before.
+function Fall.dash(me: any, dt: number): boolean
+	local now = raw_jump ~= nil and pad_down(raw_jump)
+	local hit = now and not Fall.dash_was
+	Fall.dash_was = now
+	local o = Fall.run_in
+	if o ~= nil then
+		o.t += dt
+		N("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, JUMP, true)
+		if game_climbs(me) then
+			log(string.format("run up to the wall: the game climbs out of the run, after %.2f s, asked %.1f m before it", o.t, o.asked_at or -1))
+			Fall.run_in, pulled = nil, 0
+			return true
+		end
+		local x, y = position(me)
+		if x == nil or o.t > 1 or in_air(me) or not free(me) then
+			Fall.run_in = nil
+			log(string.format("run up to the wall: given up after %.2f s", o.t))
+			return false
+		end
+		local d = (x - o.x) * o.nx + (y - o.y) * o.ny
+		if d < 0.95 then
+			Fall.run_in = nil
+			local fx, fy = facing(me)
+			if fx ~= nil and (fx * o.nx + fy * o.ny) > -0.9 then N("ENTITY::SET_ENTITY_HEADING", "h,f32->", me, math.atan2(o.nx, -o.ny)) end
+			local got = Fall.near(me)
+			log(string.format("run up to the wall: there after %.2f s%s", o.t, if got then "" else ", no edge to take"))
+			if got then climb.tap = false end
+			return got
+		end
+		local vx, vy, vz = velocity(me)
+		o.wait = (o.wait or 0) - dt
+		if d < 2.3 and o.wait <= 0 then
+			local fx, fy = facing(me)
+			if fx ~= nil and fx * o.nx + fy * o.ny < -0.93 then
+				o.wait, o.asked_at = 0.14, d
+				N("TASK::TASK_CLIMB", "h,b->", me, true)
+			end
+		end
+		if -(vx * o.nx + vy * o.ny) < 3.5 then push(me, -o.nx * 4.5, -o.ny * 4.5, math.min(vz, 0)) end
+		return true
+	end
+	if raw_jump == nil or trick_held or not (cfg.climb and cfg.quick and UPS[cfg.up].fence) then return false end
+	Fall.dash_t = (Fall.dash_t or 0) - dt
+	if Fall.dash_t <= 0 then
+		Fall.dash_t, Fall.ahead = 0.08, nil
+		local vx, vy = velocity(me)
+		local v = math.sqrt(vx * vx + vy * vy)
+		local x, y, z = position(me)
+		if x ~= nil and v > 2.5 and v < 12 then
+			local ux, uy = vx / v, vy / v
+			local w = ray(me, x, y, z, x + ux * 3.9, y + uy * 3.9, z)
+			if w ~= nil and not w.blind and w.d > 0.9 and math.abs(w.nz) < 0.3 and ux * w.nx + uy * w.ny < -0.75 then
+				local l = math.sqrt(w.nx * w.nx + w.ny * w.ny)
+				local nx, ny = w.nx / l, w.ny / l
+				local e = find_edge(me, w.x + nx * 0.6, w.y + ny * 0.6, z, -nx, -ny)
+				if e ~= nil and e.top - z > 1.2 then Fall.ahead = { x = w.x, y = w.y, nx = nx, ny = ny, t = 0 } end
+			end
+		end
+	end
+	if Fall.ahead == nil then return false end
+	N("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, JUMP, true)
+	if hit and free(me) then
+		Fall.run_in, Fall.ahead = Fall.ahead, nil
+		face(me, -Fall.run_in.nx, -Fall.run_in.ny)
+		return true
+	end
+	return false
 end
 local function step_tricks(me: any, dt: number, air: boolean, jump: boolean, pressed: boolean): boolean
 	trick_t = math.max(0, trick_t - dt)
@@ -2085,6 +2294,7 @@ local function landed(me: any, z: number)
 		if runout == nil and gait == nil and v > 3 and stick() then keep_pace(me, v) end
 		return
 	end
+	if drop < 0.5 then return end
 	local ragdoll = N("PED::IS_PED_RAGDOLL", "h->b", me) == true
 	if f.ours and ragdoll then log("no roll: something knocked you over") end
 	if drop > 2 and type(f.health) == "number" and f.health > 0 then healing = { me = me, health = f.health, t = 0.4 } end
@@ -2119,6 +2329,7 @@ local function reset()
 	turning, runout, moving, kick_t = nil, nil, nil, 0
 	end_gait()
 	Fall.heavy, Fall.wide, Fall.body, Fall.up = 0, nil, nil, nil
+	Fall.run_in, Fall.ahead = nil, nil
 	flip_up, kinds = 0, SOLID
 	run, climb, fly, trip, side, fall, healing, hands, rolling, trick, kicks, air_t, ground_t = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, 0, 0, 0
 	stop_playing()
@@ -2166,12 +2377,14 @@ local function step_safety(me: any, dt: number, air: boolean): boolean
 	if pulled ~= nil then -- the game's own climb, asked for by us: it takes 3 s at most
 		if game_climbs(me) then
 			pulled += dt
-			if pulled > 4 then
+			local _, _, pz = position(me)
+			if math.abs(pz - (Fall.pulled_z or -999)) > 0.05 then Fall.pulled_z, Fall.pulled_t = pz, pulled end
+			if pulled > 12 or pulled - (Fall.pulled_t or 0) > 4 then
 				set_down(me, "the game's climb did not end")
 				return true
 			end
 		else
-			pulled = nil
+			pulled, Fall.pulled_z, Fall.pulled_t = nil, nil, nil
 		end
 	end
 	if fly ~= nil or side ~= nil or climb ~= nil then moved = true end
@@ -2259,6 +2472,11 @@ local function step(dt: number)
 	if runout ~= nil and (playing == nil or playing.a.legs) and climb == nil and side == nil and fly == nil then with_cars(step_runout, dt, pressed) elseif runout ~= nil then runout, moving = nil, nil end
 	if gait ~= nil then step_gait(dt) end
 	if climb == nil and side == nil and with_cars(step_tricks, me, dt, air, down, pressed) then return end
+	if not air and climb == nil and side == nil and fly == nil and runout == nil and run == nil then
+		if Fall.dash(me, dt) then return end
+	else
+		Fall.run_in, Fall.ahead = nil, nil
+	end
 	if not air and not down and run == nil and steady == nil and kicks == 0 and fly == nil and trip == nil and side == nil and fall == nil then
 		return -- on the ground, nothing going on
 	end
@@ -2314,6 +2532,9 @@ local function step(dt: number)
 			if free(me) and not grab(me) and not run_wall(me) then kicked = kick(me) end
 			if not kicked and climb == nil and side == nil then kick_t = 0.25 end
 			run = nil
+		elseif free(me) and Fall.near(me) then
+			run = nil
+			return
 		elseif cfg.long and free(me) then
 			local vx, vy = velocity(me)
 			local speed = math.sqrt(vx * vx + vy * vy)
@@ -2382,7 +2603,7 @@ vise.on_tick(function()
 	end
 end)
 
-local SWITCHES = { { "long", "Long jump: jump while sprinting" }, { "climb", "Climb: hold jump near any edge" }, { "run", "Wall step: jump beside a wall, foot on it and on ahead" }, { "along", "Run along the wall instead" }, { "kick", "Wall kick: hold jump at a high wall" }, { "roll", "Roll when landing" }, { "tricks", "Flips: hold R2 (or Alt) and press jump, stick back: backflip" }, { "flip", "Front flip in the long jump" }, { "quick", "High walls: a leap to the edge, then the game's own climb" }, { "details", "Details in vise.log (for a bug report)" } }
+local SWITCHES = { { "long", "Long jump: jump while sprinting" }, { "climb", "Climb: hold jump near any edge" }, { "run", "Wall step: jump beside a wall, foot on it and on ahead" }, { "along", "Run along the wall instead" }, { "kick", "Wall kick: hold jump at a high wall" }, { "roll", "Roll when landing" }, { "tricks", "Flips: hold R2 (or Alt) and press jump, stick back: backflip" }, { "flip", "Front flip in the long jump" }, { "quick", "High walls: the leap and climb" }, { "details", "Details in vise.log (for a bug report)" } }
 
 -- The page in VISE menu > Extensions & Custom Menus. It has rows to switch and to select, no sliders: those step.
 local function next_climb()
@@ -2457,4 +2678,4 @@ vise.ui.on_menu(function()
 	end)
 end)
 
-vise.log("[parkour] 1.1.0 ready, " .. (if bridge ~= nil then "in the VISE page, " else "no VISE page (" .. string.sub(tostring(whyB), 1, 90) .. "), ") .. (if cfg.on then "on" else "off"))
+vise.log("[parkour] 1.1.1 ready, " .. (if bridge ~= nil then "in the VISE page, " else "no VISE page (" .. string.sub(tostring(whyB), 1, 90) .. "), ") .. (if cfg.on then "on" else "off"))

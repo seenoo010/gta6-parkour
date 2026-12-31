@@ -13,7 +13,7 @@ Flip off roofs, step off walls, climb walls, balconies and even air conditioners
 | Flip over things | Run at it, hold R2 + jump | Low walls and cars |
 | Wall step | Run beside a wall, jump, press jump again | A foot on the wall and on ahead, faster |
 | Wall step + grab | Nothing more to press | An edge in front of you is grabbed by itself |
-| High walls | Hold jump | A real leap to the edge, then up by the arms |
+| High walls | Jump at the wall, standing or running | A leap to the edge, one hand, then the other, and up |
 | Hard falls | By themselves | A flip from about 7 m or higher ends in a real fall and costs health |
 | Into a wall | By itself | A flip into a wall or a fence knocks you down |
 
@@ -53,6 +53,13 @@ Tested on VODKA 0.9.2 with a DualSense. Keyboard, Xbox controller and other laun
 
 ## Changes
 
+- **1.1.1**:
+  - The high climb of 1.1.0 was broken: you stood still in the air for a moment. Now the game's own climb is used wherever it can be: one hand, then the other, and up.
+  - Climbing at a run: press jump and you run on to the wall and climb, no short hop before it.
+  - Flips turn evenly from the start (they began in the middle of the turn), front and back.
+  - The roll is one smooth move on the ground, also with few frames per second.
+  - You keep your speed after a flip or a roll.
+  - You no longer go through a chain-link fence at an angle.
 - **1.1.0**: the new moves above. Fixed:
   - Wall kicks were often weak or did nothing: they are strong every time now.
   - Wall runs stopped after about a metre.
