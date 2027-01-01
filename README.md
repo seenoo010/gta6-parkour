@@ -53,6 +53,14 @@ Tested on VODKA 0.9.2 with a DualSense. Keyboard, Xbox controller and other laun
 
 ## Changes
 
+- **1.2.0**:
+  - Higher walls: up to about 4.5 m. HOLD the jump button at the wall (a long, strong press, not a quick tap), standing or running: a foot on the wall, a push, hands on the edge, and up. The wall has to be solid where the foot goes.
+  - Fewer walls refuse: a thin parapet or rail in front of a roof is found now, and at the end of a wall the hands move over a little instead of giving up.
+  - A flip pressed while you go over a parapet is no longer lost: it comes right after it.
+  - You no longer fumble at the foot of a wall for half a second before the climb begins.
+  - A quick tap no longer starts a climb and breaks it off.
+  - The leap to the edge gathers speed instead of starting at full speed, and the arms no longer drop on the way.
+  - Falling off a roof without a move: the body could get stuck halfway in the ground for a second. From about 7 m you now really fall, from 3.5 m you roll or land on hands and knees.
 - **1.1.1**:
   - The high climb of 1.1.0 was broken: you stood still in the air for a moment. Now the game's own climb is used wherever it can be: one hand, then the other, and up.
   - Climbing at a run: press jump and you run on to the wall and climb, no short hop before it.
