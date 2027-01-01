@@ -1,5 +1,5 @@
 --!nonstrict
--- Parkour 1.2.0 by seenoo, for GTA VI (game build 1.0.2.1) under VISE. Story mode only.
+-- Parkour 1.2.1 by seenoo, for GTA VI (game build 1.0.2.1) under VISE. Story mode only.
 -- One file: scripts\parkour.luau. Delete it to remove the mod. MIT licence, see LICENSE.txt.
 -- Made with the help of Claude (Anthropic).
 -- Moves, all on the game's own jump button:
@@ -38,6 +38,7 @@ local cfg = {
 	tricks = vise.storage.get("tricks") ~= "0", -- flips on the spot
 	flip = vise.storage.get("flip") == "1", -- a front flip in the long jump
 	style = num("style10", 1, 1, 3), -- which landing
+	oldroll = vise.storage.get("oldroll") == "1", -- the roll of 1.2.0 and before
 	up = num("up13", 1, 1, 4), -- which way up a wall
 	details = vise.storage.get("details") == "1", -- every move into vise.log, for a bug report
 	quick = vise.storage.get("quick") ~= "0", -- up a wall in one go, a foot on it; fences are climbed hand over hand as before
@@ -244,7 +245,7 @@ local SOFT = { DOWN[1], DOWN[2], 0.8, from = 0.1, rate = 1.3, blend = 0.14 } -- 
 local TRICK = T .. "jump@swim@normal@stand@trick@"
 local FRONT, BACK, TRICK_LONG = TRICK .. "front_flip@walk@low", TRICK .. "back_flip@walk@low", 2.667
 local function fetch()
-	for _, a in { UPS[1], UPS[2], UPS[3], UPS[4], UPS[4].over, { RUN_LOW.clip }, { RUN_HIGH.clip }, CATCH, SPRINT, ROLLS[1], ROLLS[2], ROLLS[3], { FRONT }, { BACK }, { Fall.AIR }, { Fall.LAND }, { Fall.LEAP.clip }, { T .. "climb_up@wall@normal@stand@high_a@exit@run" }, { T .. "climb_up@wall@normal@stand@high_a@exit@idle" }, { T .. "jump@swim@normal@climb_over@safety_a@trick@back_flip@medium" }, STEPS[1], STEPS[2], STEP_AIR[1] } do pcall(vise.anim.request_dict, a[1]) end
+	for _, a in { UPS[1], UPS[2], UPS[3], UPS[4], UPS[4].over, { RUN_LOW.clip }, { RUN_HIGH.clip }, CATCH, SPRINT, ROLLS[1], ROLLS[2], ROLLS[3], { Fall.CHUTE.clip }, { FRONT }, { BACK }, { Fall.AIR }, { Fall.LAND }, { Fall.LEAP.clip }, { T .. "climb_up@wall@normal@stand@high_a@exit@run" }, { T .. "climb_up@wall@normal@stand@high_a@exit@idle" }, { T .. "jump@swim@normal@climb_over@safety_a@trick@back_flip@medium" }, STEPS[1], STEPS[2], STEP_AIR[1] } do pcall(vise.anim.request_dict, a[1]) end
 end
 -- In the air the game's own jump goes on and lets no other animation through, so it is ended first. Whether a clip
 -- really plays is looked at shortly after, and it is asked for once more if it does not.
@@ -537,6 +538,7 @@ function Fall.legs(v: number, touch: boolean): any -- touch: from the moment the
 end
 -- A clip shows 0.13 s after it was asked for (measured): it is asked for that much earlier, and heights wait for it.
 Fall.LATE = 0.13
+Fall.CHUTE = { clip = "gameplay@vehicles@parachute@deployed@default@normal@base", name = "land_roll", long = 2.667, from = 0.04, rate = 1.2, stop = 2.45 }
 -- The game's own clip for a wall of 3.25 m: a leap, one hand, the other, hanging, the pull. Times in the clip; rise: the
 -- chest above the edge, so that the hand stays on it.
 Fall.LEAP = { clip = T .. "climb_up@wall@normal@stand@high_l_a@enter@idle@325", name = "enter_fwd_0", long = 4.5, from = 1.22, stop = 4.2, rate = 1.2, pre = 0.5, leap = true,
@@ -1770,6 +1772,21 @@ local function start_roll(me: any, vx: number, vy: number, speed: number): boole
 	if x == nil then return false end
 	local g = ray(me, x, y, z, x, y, z - 1.6)
 	if g == nil or g.blind or g.nz < 0.8 then return false end -- not on a slope
+	if not cfg.oldroll then
+		local c = Fall.CHUTE
+		local was = playing
+		play(me, { c.clip, c.name, from = c.from / c.long, rate = c.rate, blend = 0.12 }, 3, false, was == nil)
+		if playing.said ~= "not loaded" then
+			runout, moving = nil, nil
+			let_move() -- on the ground with your whole body: the clip itself carries you on
+			if z - g.z < 0.9 or z - g.z > 1.12 then put(me, x, y, g.z + 1) end
+			hold_steady(me)
+			rolling = { me = me, chute = true, x0 = x, y0 = y, g = g.z, ux = vx / speed, uy = vy / speed, came = math.clamp(speed, 3, 6.5), all = 0, next = 0, said = {} }
+			face(me, rolling.ux, rolling.uy)
+			return true
+		end
+		playing = was
+	end
 	if playing ~= nil then play(me, { DOWN[1], DOWN[2], from = DOWN.from, rate = DOWN.rate, blend = 0.14 }, 3) else play(me, DOWN, 3, false, true) end
 	if playing.said == "not loaded" then
 		playing = nil
@@ -1791,8 +1808,36 @@ local function in_the_way(o: any, nx: number, ny: number): boolean
 	return false
 end
 Fall.roll = start_roll
+function Fall.tumbling(o: any, dt: number)
+	local c = Fall.CHUTE
+	o.all += dt
+	local x, y, z = position(o.me)
+	if x == nil then return end
+	local at = c.from + o.all * c.rate
+	local a = Fall.angle(o.me)
+	local _, _, hips = bone(o.me, "SKEL_Pelvis")
+	if o.all >= o.next then
+		o.next += 0.1
+		local low = lowest(o.me)
+		table.insert(o.said, string.format("%.2f:%.0f/%.2f/%+.2f/%.2f", at, a or -1, (hips or 0) - o.g, z - o.g - (low or 0), math.sqrt((x - o.x0) ^ 2 + (y - o.y0) ^ 2)))
+	end
+	local g = ray(o.me, x, y, z + 0.2, x, y, z - 1.8)
+	local over = g == nil -- rolled off an edge: nothing falls while a clip plays
+	if g ~= nil and not g.blind then o.g = g.z end
+	local up = at > 1.1 and a ~= nil and (a < 30 or a > 330) and hips ~= nil and hips - o.g > 0.75
+	local on = up and stick()
+	local hurt = N("PED::IS_PED_RAGDOLL", "h->b", o.me) == true
+	if not (over or on or hurt or at >= c.stop or (playing == nil and o.all > 0.3)) then return end
+	rolling = nil
+	ground_t = 0
+	log(string.format("the game's roll: %.1f s, %.1f m, %s; clip s:trunk angle/hips above ground/lowest above ground/m on: %s", o.all, math.sqrt((x - o.x0) ^ 2 + (y - o.y0) ^ 2),
+		if over then "over an edge" elseif hurt then "knocked over" elseif on then "on at a run" else "to the end", table.concat(o.said, " ")))
+	if on and start_runout(o.me, o.ux, o.uy, o.came) then return end
+	stop_playing()
+end
 local function step_roll(dt: number)
 	local o = rolling
+	if o.chute then return Fall.tumbling(o, dt) end
 	local parts = ROLLS[1].parts
 	o.t += dt
 	if o.t >= parts[o.part][2] and o.part < #parts then
@@ -2803,4 +2848,4 @@ vise.ui.on_menu(function()
 	end)
 end)
 
-vise.log("[parkour] 1.2.0 ready, " .. (if bridge ~= nil then "in the VISE page, " else "no VISE page (" .. string.sub(tostring(whyB), 1, 90) .. "), ") .. (if cfg.on then "on" else "off"))
+vise.log("[parkour] 1.2.1 ready, " .. (if bridge ~= nil then "in the VISE page, " else "no VISE page (" .. string.sub(tostring(whyB), 1, 90) .. "), ") .. (if cfg.on then "on" else "off"))

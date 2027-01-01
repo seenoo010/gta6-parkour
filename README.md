@@ -53,6 +53,8 @@ Tested on VODKA 0.9.2 with a DualSense. Keyboard, Xbox controller and other laun
 
 ## Changes
 
+- **1.2.1**:
+  - New roll: the game's own roll from parachute landings instead of mine. One smooth move over the shoulder, and on at a run. Thanks to the comment that pointed it out!
 - **1.2.0**:
   - Higher walls: up to about 4.5 m. HOLD the jump button at the wall (a long, strong press, not a quick tap), standing or running: a foot on the wall, a push, hands on the edge, and up. The wall has to be solid where the foot goes.
   - Fewer walls refuse: a thin parapet or rail in front of a roof is found now, and at the end of a wall the hands move over a little instead of giving up.
